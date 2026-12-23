@@ -7,7 +7,9 @@ use crate::{BLOCK_SIZE, Block, BlockDevice, Error};
 
 /// Los de una transacción y unos pocos más, para leer mientras tanto.
 const ENTRIES: usize = SLOTS + 4;
-const NO_BLOCK: u32 = u32::MAX;
+/// El superbloque, que nunca pasa por aquí. Y así todo empieza a cero, y un núcleo puede tenerlo sin
+/// que ocupe en su imagen.
+const NO_BLOCK: u32 = 0;
 
 struct Entry {
     block: u32,

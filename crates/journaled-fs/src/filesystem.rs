@@ -110,6 +110,12 @@ impl<'a, D: BlockDevice> FileSystem<'a, D> {
         &self.device
     }
 
+    /// Lo deja todo en su sitio, sin nada que recuperar al montarlo otra vez. No hace falta para que
+    /// esté a salvo.
+    pub fn sync(&mut self) -> Result<(), Error> {
+        Ok(self.device.flush()?)
+    }
+
     /// Bloques en total y libres.
     pub fn space(&self) -> (u32, u32) {
         let free = self.storage.committed_bitmap().iter();
@@ -160,23 +166,36 @@ impl<'a, D: BlockDevice> FileSystem<'a, D> {
 
     /// Escribe todo o nada, por mucho que sea. Más allá del final, el fichero crece.
     pub fn write(&mut self, id: FileId, offset: u64, bytes: &[u8]) -> Result<(), Error> {
+        self.write_with(id, offset, bytes.len(), |start, piece| {
+            piece.copy_from_slice(&bytes[start..start + piece.len()]);
+        })
+    }
+
+    /// Como `write`, para datos que no están seguidos en memoria: `fill` recibe la posición de cada
+    /// trozo y dónde dejarlo.
+    pub fn write_with(
+        &mut self,
+        id: FileId,
+        offset: u64,
+        length: usize,
+        mut fill: impl FnMut(usize, &mut [u8]),
+    ) -> Result<(), Error> {
         self.transaction(|filesystem| {
             let mut inode = filesystem.open_file(id)?;
             let end = offset
-                .checked_add(bytes.len() as u64)
+                .checked_add(length as u64)
                 .filter(|end| *end <= MAX_FILE_SIZE)
                 .ok_or(Error::FileTooBig)?;
             let mut done = 0;
-            while done < bytes.len() {
+            while done < length {
                 let (index, start) = split(offset + done as u64);
-                let chunk = (BLOCK_SIZE - start).min(bytes.len() - done);
-                let piece = &bytes[done..done + chunk];
+                let chunk = (BLOCK_SIZE - start).min(length - done);
                 filesystem.replace_block(&mut inode, index, |block| {
-                    block[start..start + chunk].copy_from_slice(piece);
+                    fill(done, &mut block[start..start + chunk]);
                 })?;
                 done += chunk;
             }
-            if !bytes.is_empty() {
+            if length != 0 {
                 inode.size = inode.size.max(end);
             }
             filesystem.store_inode(id.inode, &inode)
