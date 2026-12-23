@@ -1,0 +1,14 @@
+# Compilación de Cargo
+/target/
+**/*.rs.bk
+
+# Configuración de editor / SO
+.vscode/
+.idea/
+.DS_Store
+
+# Archivos de contexto para el asistente de IA y notas de handoff (nunca se suben al repo)
+AGENTS.md
+CLAUDE.md
+PROGRESS.md
+START_HERE.md

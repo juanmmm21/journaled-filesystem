@@ -1,0 +1,28 @@
+[package]
+name = "journaled-fs"
+description = "A journaled file system with no heap and no unsafe code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[features]
+# Lo que solo hace falta en el anfitrión: revisar una imagen entera.
+std = []
+
+[[test]]
+name = "power_cuts"
+required-features = ["std"]
+
+[[test]]
+name = "files"
+required-features = ["std"]
+
+[[test]]
+name = "damage"
+required-features = ["std"]
+
+[lints]
+workspace = true
